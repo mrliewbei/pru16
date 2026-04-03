@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>昌明之路：首相模拟器</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .fade-in { animation: fadeIn 0.5s ease-out forwards; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .stat-bar-transition { transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1); }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col items-center p-4">
+
+    <!-- 游戏容器 -->
+    <div id="game-container" class="max-w-2xl w-full bg-white rounded-2xl shadow-xl overflow-hidden mt-4 border border-slate-200">
+        <!-- 头部 -->
+        <div class="bg-slate-900 text-white p-5 flex justify-between items-center">
+            <div>
+                <h1 class="text-xl font-bold tracking-tight">昌明之路：首相模拟器</h1>
+                <p class="text-slate-400 text-[10px] uppercase tracking-widest">PM SIMULATOR • HTML EDITION</p>
+            </div>
+            <div id="scenario-counter" class="hidden items-center gap-2 bg-slate-800 px-3 py-1 rounded-full border border-slate-700">
+                <span class="text-xs font-bold" id="step-text">1 / 10</span>
+            </div>
+        </div>
+
+        <!-- 动态内容区 -->
+        <div id="content" class="min-h-[450px]">
+            <!-- 初始界面 -->
+            <div id="start-screen" class="p-10 text-center">
+                <div class="w-20 h-20 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-6">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-red-600"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                </div>
+                <h2 class="text-2xl font-bold mb-4">首相阁下，任期开始。</h2>
+                <p class="text-slate-600 text-sm mb-8 leading-relaxed">
+                    您面前有10个关键决策，每一个都将影响您在第16届大选（GE16）中的胜算。您必须在马来选民支持、城市改革派期望、联盟稳定性和国家经济之间走钢丝。
+                </p>
+                <button onclick="startGame()" class="bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-10 rounded-xl transition-all shadow-lg hover:shadow-red-200 active:scale-95">
+                    启动 16届大选 战役
+                </button>
+            </div>
+        </div>
+
+        <!-- 页脚 -->
+        <div class="p-4 bg-slate-50 border-t border-slate-200 text-[9px] text-slate-400 flex justify-between">
+            <span>MALAYSIA MADANI SIMULATOR • 2024-2026</span>
+            <span class="font-bold">STRATEGY & POLITICS RPG</span>
+        </div>
+    </div>
+
+    <div class="mt-6 text-slate-400 text-[11px] text-center max-w-sm">
+        <p>免责声明：本程序纯属虚构模拟，仅供娱乐与讨论。每一个决定都可能引发意想不到的连锁反应。</p>
+    </div>
+
+    <script>
+        // 游戏数据
+        const SCENARIOS = [
+            {
+                id: 1,
+                title: "RON95 补贴改革困境",
+                description: "财政部报告称，全面燃油补贴正在蚕食国家预算。转向针对性补贴将节省数十亿，但面临通胀飙升和民怨的风险。",
+                options: [
+                    { text: "全面落实：立即取消全面补贴。", consequences: { economy: 15, malaySupport: -10, reformistSupport: 5, coalitionUnity: -5 }, feedback: "令吉汇率走强，但“基娅大婶”对油价上涨感到非常不满。" },
+                    { text: "逐步调整：先推行现金援助计划。", consequences: { economy: 5, malaySupport: -2, reformistSupport: 0, coalitionUnity: 5 }, feedback: "温和的做法。冲击得到了缓冲，但财政赤字依然是一个隐忧。" }
+                ]
+            },
+            {
+                id: 2,
+                title: "执政联盟伙伴的要求",
+                description: "一位主要的联盟政党领袖正面临法律诉讼，并暗示他们对政府的支持取决于是否能获得“有利的结果”或特赦。",
+                options: [
+                    { text: "法治至上：拒绝干预司法程序。", consequences: { reformistSupport: 15, coalitionUnity: -20, governance: 15, malaySupport: -5 }, feedback: "你的基本盘欢呼雀跃，但联盟内部关系紧张。关于“行动”的传闻开始浮现。" },
+                    { text: "妥协：加快特赦委员会的审核进程。", consequences: { reformistSupport: -20, coalitionUnity: 15, governance: -20, malaySupport: 10 }, feedback: "联盟得以稳定，但你在城市选区中的道德权威遭受沉重打击。" }
+                ]
+            },
+            {
+                id: 3,
+                title: "东马自治权 (MA63)",
+                description: "沙巴和砂拉越的领袖要求立即归还 40% 的净收入。他们掌握着维持你多数席位的“造王者”钥匙。",
+                options: [
+                    { text: "完全遵从：立即批准收入分配要求。", consequences: { coalitionUnity: 20, economy: -10, malaySupport: -5, reformistSupport: 5 }, feedback: "婆罗洲州属保持忠诚。然而，西马的联邦预算因此缩减。" },
+                    { text: "进行谈判：提出分阶段路线图。", consequences: { coalitionUnity: 5, economy: 0, malaySupport: 0, reformistSupport: 0 }, feedback: "合理的折中方案。谈判仍在继续，维持了现状。" }
+                ]
+            },
+            {
+                id: 4,
+                title: "3R 课题与社交媒体监管",
+                description: "涉及种族、宗教和皇室的仇恨言论飙升。内政部提议强制所有社交平台申请执照，并严格监管。",
+                options: [
+                    { text: "严格监管：落实执照制，严惩煽动。", consequences: { coalitionUnity: 10, malaySupport: 5, reformistSupport: -15, governance: -5 }, feedback: "社会秩序趋于稳定，但人权组织批评你在压制民主自由。" },
+                    { text: "自由放任：捍卫言论自由。", consequences: { malaySupport: -10, reformistSupport: 10, coalitionUnity: -5, governance: 0 }, feedback: "改革派感到欣慰，但反对党利用自由空间散播更多种族焦虑。" }
+                ]
+            },
+            {
+                id: 5,
+                title: "本地白米供应危机",
+                description: "由于国际米价上涨，本地白米短缺。选民抱怨买不到便宜米，生活成本大幅增加。",
+                options: [
+                    { text: "强制配给：限制购买量并维持顶价。", consequences: { malaySupport: 5, economy: -5, governance: -5, reformistSupport: 0 }, feedback: "低收入群体暂时安稳，但市场出现黑市买卖，供应链扭曲。" },
+                    { text: "市场浮动：增加对贫困户的直接补贴。", consequences: { economy: 10, malaySupport: -15, reformistSupport: 5, coalitionUnity: 0 }, feedback: "经济师赞许，但甘榜选民痛斥政府对“吃饭问题”无动于衷。" }
+                ]
+            },
+            {
+                id: 6,
+                title: "政联公司 (GLC) 委任争议",
+                description: "联盟内的盟友党要求让其党内领袖担任大型 GLC 的主席。这违反了你“不政治任命”的承诺。",
+                options: [
+                    { text: "坚持专业：仅委任专业领域人士。", consequences: { governance: 15, reformistSupport: 15, coalitionUnity: -20, malaySupport: 0 }, feedback: "治理水平提升，但你的盟友因失去政治资源而开始暗中拆台。" },
+                    { text: "政治妥协：分配部分席位给盟友。", consequences: { governance: -15, reformistSupport: -15, coalitionUnity: 15, malaySupport: 5 }, feedback: "政治局势暂时稳固，但社交媒体上充斥着对你“改革失败”的嘲讽。" }
+                ]
+            },
+            {
+                id: 7,
+                title: "隆新高铁 (HSR) 重启决策",
+                description: "面对国家债务，你必须决定是否重启耗资巨大的隆新高铁项目。",
+                options: [
+                    { text: "全面重启：私人主导，政府担保。", consequences: { economy: 15, reformistSupport: 5, coalitionUnity: 10, malaySupport: 0 }, feedback: "商界兴奋不已，认为这是经济起飞的信号，但财政部承受长期风险。" },
+                    { text: "继续搁置：优先处理生活成本。", consequences: { economy: -10, reformistSupport: -5, malaySupport: 5, coalitionUnity: 0 }, feedback: "保守的做法，虽然债务没有增加，但马来西亚失去了区域竞争优势。" }
+                ]
+            },
+            {
+                id: 8,
+                title: "科技巨头投资案 (FDI)",
+                description: "谷歌和微软提议投资百亿，但要求外劳政策松绑以引进人才。",
+                options: [
+                    { text: "批准：打造区域数字中心。", consequences: { economy: 20, reformistSupport: 10, malaySupport: -5, coalitionUnity: 5 }, feedback: "令吉汇率飙升！全球投资信心大增。" },
+                    { text: "保护本地：严格执行本地员工配额。", consequences: { economy: -10, malaySupport: 10, reformistSupport: -5, coalitionUnity: 0 }, feedback: "协议陷入停滞。邻国趁机开始争取该投资者的青睐。" }
+                ]
+            },
+            {
+                id: 9,
+                title: "中东冲突与外交立场",
+                description: "中东局势升级，你在国际舞台上表现出极强的亲巴立场。这赢得了国内支持但引起西方不安。",
+                options: [
+                    { text: "强硬发声：严厉批评西方国家。", consequences: { malaySupport: 20, reformistSupport: 0, economy: -10, coalitionUnity: 5 }, feedback: "你的国内声望达到顶峰，但部分美国公司推迟了投资计划。" },
+                    { text: "外交务实：维持大国平衡。", consequences: { malaySupport: -15, economy: 10, reformistSupport: 5, coalitionUnity: 0 }, feedback: "经济合作保持通畅，但反对党指责你是“资本的代理人”。" }
+                ]
+            },
+            {
+                id: 10,
+                title: "总检察长职权分开改革",
+                description: "改革派要求立即将总检察长和检察官职权分开，以防止政治控诉。",
+                options: [
+                    { text: "立即落实：制度化权力分离。", consequences: { governance: 25, reformistSupport: 25, coalitionUnity: -10, malaySupport: 0 }, feedback: "这是你职业生涯最伟大的民主改革，但也让你失去了对盟友法律麻烦的影响力。" },
+                    { text: "成立特别委员会研究。", consequences: { governance: -5, reformistSupport: -15, coalitionUnity: 10, malaySupport: 5 }, feedback: "典型的官僚手段。改革者的耐心已经耗尽。" }
+                ]
+            }
+        ];
+
+        // 初始状态
+        let stats = {
+            malaySupport: 40,
+            reformistSupport: 70,
+            coalitionUnity: 65,
+            economy: 55,
+            governance: 50
+        };
+
+        let currentScenarioIndex = 0;
+
+        // 开始游戏
+        function startGame() {
+            document.getElementById('scenario-counter').classList.remove('hidden');
+            document.getElementById('scenario-counter').classList.add('flex');
+            renderScenario();
+        }
+
+        // 渲染情景
+        function renderScenario() {
+            const scenario = SCENARIOS[currentScenarioIndex];
+            document.getElementById('step-text').innerText = `${currentScenarioIndex + 1} / 10`;
+            
+            const content = document.getElementById('content');
+            content.innerHTML = `
+                <div class="flex flex-col md:flex-row h-full">
+                    <!-- 侧边栏：数值 -->
+                    <div class="w-full md:w-1/3 bg-slate-50 p-5 border-r border-slate-200">
+                        <h3 class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-4">国家体征看板</h3>
+                        ${renderStat('马来选民支持', stats.malaySupport, 'bg-emerald-500')}
+                        ${renderStat('改革派信任度', stats.reformistSupport, 'bg-rose-500')}
+                        ${renderStat('联盟团结度', stats.coalitionUnity, 'bg-blue-500')}
+                        ${renderStat('经济景气指数', stats.economy, 'bg-amber-500')}
+                        ${renderStat('廉洁/透明度', stats.governance, 'bg-slate-700')}
+                    </div>
+                    <!-- 主区：决策 -->
+                    <div id="decision-area" class="w-full md:w-2/3 p-6 flex flex-col justify-between min-h-[400px] fade-in">
+                        <div>
+                            <span class="text-[10px] font-bold text-red-500 uppercase">当前情境 #${scenario.id}</span>
+                            <h2 class="text-lg font-bold mb-3 mt-1">${scenario.title}</h2>
+                            <p class="text-slate-600 text-[13px] leading-relaxed mb-6">${scenario.description}</p>
+                        </div>
+                        <div class="space-y-3">
+                            ${scenario.options.map((opt, i) => `
+                                <button onclick="makeDecision(${i})" class="w-full text-left p-4 rounded-xl border border-slate-200 hover:border-red-400 hover:bg-red-50 transition-all group flex justify-between items-center active:scale-[0.98]">
+                                    <span class="text-[13px] font-semibold pr-4">${opt.text}</span>
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-slate-300 group-hover:text-red-500 flex-shrink-0"><path d="m9 18 6-6-6-6"/></svg>
+                                </button>
+                            `).join('')}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // 渲染进度条
+        function renderStat(label, value, color) {
+            return `
+                <div class="mb-4">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="text-[11px] font-medium text-slate-700">${label}</span>
+                        <span class="text-[10px] font-bold text-slate-500">${value}%</span>
+                    </div>
+                    <div class="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
+                        <div class="stat-bar-transition h-full ${color}" style="width: ${value}%"></div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // 做出决定
+        function makeDecision(optionIndex) {
+            const option = SCENARIOS[currentScenarioIndex].options[optionIndex];
+            
+            // 更新数值
+            for (let key in option.consequences) {
+                stats[key] = Math.min(Math.max(stats[key] + option.consequences[key], 0), 100);
+            }
+
+            // 显示反馈
+            const area = document.getElementById('decision-area');
+            area.innerHTML = `
+                <div class="flex-1 flex flex-col items-center justify-center text-center p-4 fade-in">
+                    <div class="mb-4 p-3 bg-blue-50 rounded-full text-blue-600">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+                    </div>
+                    <h3 class="text-lg font-bold mb-2">决策已记录</h3>
+                    <p class="text-slate-600 text-sm italic leading-relaxed">“${option.feedback}”</p>
+                    <p class="mt-8 text-[10px] text-slate-400 uppercase tracking-widest animate-pulse">正在进入下一环节...</p>
+                </div>
+            `;
+
+            setTimeout(() => {
+                currentScenarioIndex++;
+                if (currentScenarioIndex < SCENARIOS.length) {
+                    renderScenario();
+                } else {
+                    showEnding();
+                }
+            }, 2500);
+        }
+
+        // 显示结局
+        function showEnding() {
+            let ending = { title: "悬峙国会", description: "没有任何阵营拥有多数。你再次陷入了深夜谈判。", color: "text-blue-600" };
+
+            if (stats.coalitionUnity < 30) {
+                ending = { title: "喜来登政变 2.0", description: "内部摩擦导致联盟成员撤回支持。你的政府在大选还没开始就垮台了。", color: "text-red-600" };
+            } else if (stats.malaySupport > 55 && stats.economy > 60) {
+                ending = { title: "昌明大捷：稳固多数", description: "你成功遏制了绿潮。你的第二任期在强大的改革授权下开启。", color: "text-green-600" };
+            } else if (stats.reformistSupport < 40) {
+                ending = { title: "惨胜：失去基本盘", description: "你赢得了选举，但支持者投票率极低。你现在沦为保守盟友的囚徒。", color: "text-yellow-600" };
+            } else if (stats.economy < 40) {
+                ending = { title: "溃败：民生之怒", description: "生活成本摧毁了你的政权。反对党获得了压倒性胜利。", color: "text-red-500" };
+            }
+
+            document.getElementById('scenario-counter').classList.add('hidden');
+            const content = document.getElementById('content');
+            content.innerHTML = `
+                <div class="p-10 fade-in">
+                    <div class="text-center mb-10">
+                        <div class="mb-6 inline-block p-4 rounded-full bg-slate-900 text-white shadow-xl">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                        </div>
+                        <h2 class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">GE16 大选最终报告</h2>
+                        <h3 class="text-3xl font-bold ${ending.color}">${ending.title}</h3>
+                        <p class="mt-6 text-slate-600 text-sm leading-relaxed max-w-lg mx-auto">${ending.description}</p>
+                    </div>
+
+                    <div class="bg-slate-50 rounded-2xl p-6 mb-8 border border-slate-100 shadow-inner">
+                        <h4 class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-4 text-center">昌明政府最终绩效数据</h4>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="p-4 bg-white rounded-xl border border-slate-200 text-center">
+                                <span class="text-[10px] text-slate-500 block mb-1">财政信心指数</span>
+                                <span class="font-bold text-xl">${stats.economy > 65 ? '🌟 卓越' : '✅ 稳健'}</span>
+                            </div>
+                            <div class="p-4 bg-white rounded-xl border border-slate-200 text-center">
+                                <span class="text-[10px] text-slate-500 block mb-1">社会凝聚力评分</span>
+                                <span class="font-bold text-xl">${stats.malaySupport > 50 ? '🛡️ 稳固' : '💔 撕裂'}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button onclick="location.reload()" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-4 px-8 rounded-xl flex items-center justify-center gap-3 transition-all shadow-xl active:scale-95">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                        开启新的政治征途
+                    </button>
+                </div>
+            `;
+        }
+    </script>
+</body>
+</html>
